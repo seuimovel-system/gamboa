@@ -1491,88 +1491,8 @@
       }
     </script>
 
-    <!-- ENVIO PARA N8N + ORIGEM DO SITE -->
-    <script>
-      const WEBHOOK_GAMBOA =
-        "https://automacao.system.seuimovel.com.br/webhook/lead-site";
-
-      function bindFormToWebhook(formId, origem) {
-        const form = document.getElementById(formId);
-        if (!form) return;
-
-        if (form.dataset.bound === "1") return;
-        form.dataset.bound = "1";
-
-        form.addEventListener("submit", async (e) => {
-          e.preventDefault();
-
-          const btn = form.querySelector(
-            'button[type="submit"], input[type="submit"]'
-          );
-
-          if (btn && !btn.dataset.originalText) {
-            btn.dataset.originalText = btn.value || btn.textContent || "Enviar";
-          }
-
-          const nome =
-            form.querySelector('input[name="nome"]')?.value?.trim() || "";
-          const email =
-            form.querySelector('input[name="email"]')?.value?.trim() || "";
-          const telefone =
-            form.querySelector('input[name="telefone"]')?.value?.trim() || "";
-
-          try {
-            if (btn) {
-              btn.disabled = true;
-              if (btn.tagName.toLowerCase() === "input")
-                btn.value = "ENVIANDO...";
-              else btn.textContent = "ENVIANDO...";
-            }
-
-            const body = new URLSearchParams();
-            body.append("nome", nome);
-            body.append("email", email);
-            body.append("telefone", telefone);
-            body.append("origem", origem);
-
-            const resp = await fetch(WEBHOOK_GAMBOA, {
-              method: "POST",
-              headers: {
-                "Content-Type":
-                  "application/x-www-form-urlencoded;charset=UTF-8",
-              },
-              body,
-            });
-
-            if (!resp.ok) {
-              const text = await resp.text().catch(() => "");
-              throw new Error(`Webhook erro ${resp.status}: ${text}`);
-            }
-
-            alert("✅ Cadastro enviado! Entraremos em contato em breve.");
-            form.reset();
-          } catch (err) {
-            console.error("❌ Erro ao enviar:", err);
-            alert(
-              "❌ Não consegui enviar agora. Abra o Console (F12) e me mande o erro."
-            );
-          } finally {
-            if (btn) {
-              btn.disabled = false;
-              const t = btn.dataset.originalText || "Enviar";
-              if (btn.tagName.toLowerCase() === "input") btn.value = t;
-              else btn.textContent = t;
-            }
-          }
-        });
-      }
-
-      document.addEventListener("DOMContentLoaded", () => {
-        bindFormToWebhook("heroForm", "Gamboa do Morro - Hero");
-        bindFormToWebhook("contatoForm", "Gamboa do Morro - Cadastro Final");
-      });
-    </script>
-  <script>window.__ONIX = {"funil":"negocio","site":"gamboa","origem":"Gamboa","assunto":"Empreendimento Gamboa","forms":["heroForm","contatoForm"]};</script>
+    <!-- envio ao n8n removido em 11/12/2026: o lead vai pelo bridge do OnixCloud abaixo -->
+  <script>window.__ONIX = {"notify":true,"funil":"negocio","site":"gamboa","origem":"Gamboa","assunto":"Empreendimento Gamboa","forms":["heroForm","contatoForm"]};</script>
 <!-- OnixCloud integração: lead->funil (dual-post) + tracking first-party. Config em window.__ONIX. -->
 <script>
 (function(){
@@ -1616,8 +1536,8 @@
         var nome = field(form,'nome'), email = field(form,'email'), telefone = field(form,'telefone');
         if((nome||"").length < 2) return;
         var hp = (form.querySelector('[name=hp]')||{}).value||"";
-        post_lead(nome, email, telefone, hp, form);
-        if(CFG.notify){ try{ alert("✅ Cadastro enviado! Em breve entraremos em contato."); form.reset(); }catch(x){} }
+        var pr = post_lead(nome, email, telefone, hp, form);
+        if(CFG.notify){ pr.then(function(ok){ try{ if(ok){ alert("✅ Cadastro enviado! Em breve entraremos em contato."); form.reset(); } else { alert("Não conseguimos enviar agora. Confira o telefone ou o e-mail e tente de novo."); } }catch(x){} }); }
       }, true); // capture
     }
     function post_lead(nome, email, telefone, hp, form){
@@ -1626,10 +1546,10 @@
         origem:(CFG.origem||CFG.site||"site").slice(0,40),
         assunto:CFG.assunto||"", site:CFG.site||""
       });
-      fetch(BRIDGE+CFG.funil, {method:"POST", headers:{"Content-Type":"application/json"}, body:body, keepalive:true})
-        .then(function(r){ return r.ok ? r.json() : null; })
-        .then(function(j){ if(j && j.id){ post(TRACK+"lead-link", {v:VID, lead_id:j.id, funil:CFG.funil, s:CFG.site||""}); } })
-        .catch(function(){});
+      return fetch(BRIDGE+CFG.funil, {method:"POST", headers:{"Content-Type":"application/json"}, body:body, keepalive:true})
+        .then(function(r){ if(!r.ok) return false; try{ (window.dataLayer=window.dataLayer||[]).push({event:'lead_enviado', lead_site:CFG.site||''}); }catch(x){}
+          return r.json().then(function(j){ if(j && j.id){ post(TRACK+"lead-link", {v:VID, lead_id:j.id, funil:CFG.funil, s:CFG.site||""}); } return true; }, function(){ return true; }); })
+        .catch(function(){ return false; });
     }
     function run(){
       var forms = CFG.forms
